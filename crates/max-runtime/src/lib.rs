@@ -62,7 +62,7 @@ impl Agent {
         while iterations < self.max_iterations {
             iterations += 1;
 
-            let resp = self.provider.complete(&messages, &tool_schemas).await?;
+            let resp = self.provider.complete(&messages, &tool_schemas, false).await?;
 
             if !resp.tool_calls.is_empty() {
                 let asst_msg = Message::assistant_tool_calls(resp.tool_calls.clone(), resp.reasoning.clone());
@@ -108,7 +108,7 @@ impl Agent {
             let mut review_messages = messages;
             review_messages.push(Message::user(MEMORY_REVIEW_PROMPT));
 
-            if let Ok(resp) = provider.complete(&review_messages, &[]).await {
+            if let Ok(resp) = provider.complete(&review_messages, &[], false).await {
                 if let Some(text) = resp.text {
                     let lower = text.to_lowercase();
                     if !lower.contains("nothing to save") {

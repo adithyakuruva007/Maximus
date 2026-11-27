@@ -38,7 +38,7 @@ pub struct ModelResponse {
 #[async_trait]
 pub trait ModelProvider: Send + Sync {
     fn name(&self) -> &str;
-    async fn complete(&self, messages: &[Message], tools: &[Value]) -> Result<ModelResponse>;
+    async fn complete(&self, messages: &[Message], tools: &[Value], stream: bool) -> Result<ModelResponse>;
 }
 
 /// Execution Sandbox Environment trait (Local, Docker, Modal, etc.)

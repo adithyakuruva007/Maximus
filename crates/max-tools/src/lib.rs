@@ -3,9 +3,9 @@ use max_core::errors::{MaxError, Result};
 use max_core::traits::Tool;
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::fs;
 use std::path::Path;
 use std::sync::Arc;
+use tokio::fs;
 use tokio::process::Command;
 
 pub struct ReadFileTool;
@@ -39,7 +39,7 @@ impl Tool for ReadFileTool {
             .and_then(|p| p.as_str())
             .ok_or_else(|| MaxError::Tool("Missing 'path' argument".to_string()))?;
 
-        fs::read_to_string(path_str).map_err(|e| MaxError::Tool(e.to_string()))
+        fs::read_to_string(path_str).await.map_err(|e| MaxError::Tool(e.to_string()))
     }
 }
 
@@ -84,9 +84,9 @@ impl Tool for WriteFileTool {
 
         let path = Path::new(path_str);
         if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).map_err(|e| MaxError::Tool(e.to_string()))?;
+            fs::create_dir_all(parent).await.map_err(|e| MaxError::Tool(e.to_string()))?;
         }
-        fs::write(path, content).map_err(|e| MaxError::Tool(e.to_string()))?;
+        fs::write(path, content).await.map_err(|e| MaxError::Tool(e.to_string()))?;
         Ok(format!("Successfully wrote {} bytes to {}", content.len(), path_str))
     }
 }

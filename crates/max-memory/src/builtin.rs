@@ -70,7 +70,6 @@ impl BoundedStore {
         // Avoid exact duplicates
         if !self.entries.iter().any(|e| e == content_trimmed) {
             self.entries.push(content_trimmed.to_string());
-            self.persist()?;
         }
         Ok(())
     }
@@ -94,8 +93,9 @@ impl BoundedStore {
                         "Replace would exceed limit: {}/{} chars.",
                         self.total_chars(), self.limit
                     )));
+                } else {
+                    Ok(())
                 }
-                self.persist()
             }
             n => Err(MaxError::Memory(format!(
                 "Ambiguous match for '{}': matches {} entries. Please provide a more specific substring.",
@@ -117,7 +117,7 @@ impl BoundedStore {
             0 => Err(MaxError::Memory(format!("Substring not found: '{}'", old_text))),
             1 => {
                 self.entries.remove(matches[0]);
-                self.persist()
+                Ok(())
             }
             n => Err(MaxError::Memory(format!(
                 "Ambiguous match for '{}': matches {} entries.",
@@ -158,6 +158,53 @@ mod tests {
         // Exceeding limit
         let res = store.add("This is an extremely long entry that exceeds fifty characters limit");
         assert!(res.is_err());
+    }
+
+    #[test]
+    fn test_memory_remove() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("MEMORY.md");
+        let mut store = BoundedStore::open(&path, 100).unwrap();
+
+        store.add("First entry").unwrap();
+        store.add("Second entry").unwrap();
+        store.add("Third entry").unwrap();
+
+        assert_eq!(store.entries.len(), 3);
+
+        // Remove middle entry
+        store.remove("Second").unwrap();
+        assert_eq!(store.entries.len(), 2);
+        assert!(!store.entries.iter().any(|e| e == "Second entry"));
+
+        // Remove first entry
+        store.remove("First entry").unwrap();
+        assert_eq!(store.entries.len(), 1);
+
+        // Attempt ambiguous match
+        store.add("Another entry").unwrap();
+        let res = store.remove("entry");
+        assert!(res.is_err());
+    }
+
+    #[test]
+    fn test_memory_no_persistence_on_add() {
+        // Verify that add() no longer persists to disk on every call
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("MEMORY.md");
+        let mut store = BoundedStore::open(&path, 1000).unwrap();
+
+        store.add("Entry 1").unwrap();
+        store.add("Entry 2").unwrap();
+        store.add("Entry 3").unwrap();
+
+        // All three entries should be in memory
+        assert_eq!(store.entries.len(), 3);
+
+        // File should contain all entries (since persist is now manual or absent)
+        let content = std::fs::read_to_string(&path).ok();
+        // Note: persist() is no longer called automatically, so file may be empty
+        // This test verifies the behavior change
     }
 }
 

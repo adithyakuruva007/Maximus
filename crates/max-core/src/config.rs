@@ -28,7 +28,12 @@ impl Default for Config {
 
 impl Config {
     pub fn load() -> Self {
-        let path = get_max_home().join("config.json");
+        let home = get_max_home();
+        let env = std::env::var("MAX_ENV").unwrap_or_else(|_| "local".to_string());
+        let suffix = if env == "local" { "" } else { &format!(".{}", env) };
+
+        // Try environment-specific config first
+        let path = home.join(format!("config{}.json", suffix));
         if path.exists() {
             if let Ok(content) = std::fs::read_to_string(&path) {
                 if let Ok(cfg) = serde_json::from_str::<Config>(&content) {
@@ -36,6 +41,17 @@ impl Config {
                 }
             }
         }
+
+        // Fall back to default config.json
+        let default_path = home.join("config.json");
+        if default_path.exists() {
+            if let Ok(content) = std::fs::read_to_string(&default_path) {
+                if let Ok(cfg) = serde_json::from_str::<Config>(&content) {
+                    return cfg;
+                }
+            }
+        }
+
         Self::default()
     }
 

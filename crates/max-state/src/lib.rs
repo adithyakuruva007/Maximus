@@ -213,5 +213,45 @@ mod tests {
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].0, session.session_id);
     }
+
+    #[test]
+    fn test_create_and_get_session() {
+        let store = StateStore::in_memory().unwrap();
+        let session = SessionMetadata::default();
+        store.create_session(&session).unwrap();
+
+        let msg1 = Message::user("Hello");
+        let msg2 = Message::assistant("Hi there");
+        store.append_message(&session.session_id, &msg1).unwrap();
+        store.append_message(&session.session_id, &msg2).unwrap();
+
+        let msgs = store.get_messages(&session.session_id).unwrap();
+        assert_eq!(msgs.len(), 2);
+        assert_eq!(msgs[0].content, Some("Hello".to_string()));
+        assert_eq!(msgs[1].content, Some("Hi there".to_string()));
+    }
+
+    #[test]
+    fn test_session_with_parent() {
+        let store = StateStore::in_memory().unwrap();
+        let parent = SessionMetadata::default();
+        store.create_session(&parent).unwrap();
+
+        let child = SessionMetadata {
+            session_id: "child-1".to_string(),
+            parent_session_id: Some("parent-1".to_string()),
+            ..SessionMetadata::default()
+        };
+        store.create_session(&child).unwrap();
+
+        let msgs = store.get_messages(&child.session_id).unwrap();
+        assert_eq!(msgs.len(), 0);
+
+        let msg = Message::user("child message");
+        store.append_message(&child.session_id, &msg).unwrap();
+
+        let msgs = store.get_messages(&child.session_id).unwrap();
+        assert_eq!(msgs.len(), 1);
+    }
 }
 
